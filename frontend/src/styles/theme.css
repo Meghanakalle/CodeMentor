@@ -1,0 +1,78 @@
+:root {
+    --cm-primary: #3377ff;
+    --cm-primary-hover: #2659bf;
+    --cm-primary-soft: #99bbff;
+    --cm-surface-tint: #e3edff;
+    --cm-bg: #f7f9fc;
+    --cm-surface: #ffffff;
+    --cm-border: #dce4f2;
+    --cm-text: #162033;
+    --cm-muted: #5a6882;
+    --font-heading: "Mulish", "Inter", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+}
+
+body {
+    font-family: var(--font-body);
+    background-color: var(--cm-bg);
+    color: var(--cm-text);
+}
+
+h1,
+h2,
+h3,
+.cm-heading {
+    font-family: var(--font-heading);
+}
+
+.cm-navbar {
+    background-color: var(--cm-surface);
+    border-bottom: 1px solid var(--cm-border);
+}
+
+.cm-brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background-color: var(--cm-surface-tint);
+    color: var(--cm-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cm-card {
+    background-color: var(--cm-surface);
+    border: 1px solid var(--cm-border);
+    border-radius: 12px;
+}
+
+.cm-btn-primary {
+    background-color: var(--cm-primary);
+    border-color: var(--cm-primary);
+    color: #fff;
+}
+
+.cm-btn-primary:hover,
+.cm-btn-primary:focus {
+    background-color: var(--cm-primary-hover);
+    border-color: var(--cm-primary-hover);
+    color: #fff;
+}
+
+.cm-callout {
+    background-color: var(--cm-surface-tint);
+    border: 1px solid var(--cm-primary-soft);
+    border-radius: 10px;
+}
+
+.cm-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.875rem;
+    background-color: #f1f5fb;
+    border: 1px solid var(--cm-border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

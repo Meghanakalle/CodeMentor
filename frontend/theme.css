@@ -1,0 +1,76 @@
+:root {
+    --brand-primary: #3377ff;
+    --brand-darker: #2659bf;
+    --brand-lighter: #99bbff;
+    --brand-subtle: #e3edff;
+
+    --state-error: #ff3b3b;
+    --state-warning: #ffcc00;
+    --state-info: #0063f7;
+    --state-success: #06c270;
+
+    --dark-1: #3a3a3c;
+    --dark-2: #6b7588;
+    --dark-3: #8f90a6;
+    --dark-4: #c7c9d9;
+
+    --light-1: #dde5e9;
+    --light-2: #ebebef;
+    --light-3: #f2f2f5;
+    --light-4: #fafafc;
+}
+
+body {
+    font-family: "Mulish", system-ui, -apple-system, sans-serif;
+    background-color: var(--light-4);
+    color: var(--dark-1);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-heading {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-weight: 700;
+}
+
+.btn-brand {
+    background-color: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #ffffff;
+    font-family: "Inter", sans-serif;
+    font-weight: 600;
+}
+
+.btn-brand:hover:not(:disabled) {
+    background-color: var(--brand-darker);
+    border-color: var(--brand-darker);
+    color: #ffffff;
+}
+
+.badge-subtle {
+    background-color: var(--brand-subtle);
+    color: var(--brand-darker);
+    font-weight: 600;
+}
+
+.code-box {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9rem;
+    background-color: var(--light-3);
+    color: var(--dark-1);
+    border: 1px solid var(--light-1);
+    border-radius: 0.5rem;
+    padding: 0.875rem 1rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.history-item.active {
+    background-color: var(--brand-subtle);
+    border-color: var(--brand-primary);
+    color: var(--dark-1);
+}
