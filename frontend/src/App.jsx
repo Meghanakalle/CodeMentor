@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { downloadSessionMarkdown } from "./utils/exportSession";
 import {
   createSession,
   deleteSession,
@@ -73,6 +74,10 @@ function OutlineIcon({ name, size = 18 }) {
   }
 }
 
+function normalizeSession(payload) {
+  return payload?.session ?? payload?.data ?? payload;
+}
+
 function extractFirstErrorText(errors) {
   if (!Array.isArray(errors) || errors.length === 0) return "";
   const first = errors[0];
@@ -117,6 +122,7 @@ export default function App() {
   const [currentSession, setCurrentSession] = useState(null);
   const [showHints, setShowHints] = useState(false);
   const [showCorrection, setShowCorrection] = useState(false);
+  const [copiedCorrection, setCopiedCorrection] = useState(false);
   const [revealedAnswers, setRevealedAnswers] = useState({});
   const [generatingPractice, setGeneratingPractice] = useState(false);
   const [feedbackSaving, setFeedbackSaving] = useState(false);
@@ -124,10 +130,13 @@ export default function App() {
   // History state
   const [sessions, setSessions] = useState([]);
   const [filterLang, setFilterLang] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [banner, setBanner] = useState(null);
+
+  const activeSessionId = currentSession?.id;
 
   async function loadHistory(lang = filterLang, q = searchQuery) {
     setLoadingHistory(true);
@@ -166,9 +175,11 @@ export default function App() {
   }, []);
 
   function resetRevealsForSession(session) {
-    setCurrentSession(session);
+    const normalized = normalizeSession(session);
+    setCurrentSession(normalized && typeof normalized === "object" ? normalized : null);
     setShowHints(false);
     setShowCorrection(false);
+    setCopiedCorrection(false);
     setRevealedAnswers({});
   }
 
@@ -205,6 +216,7 @@ export default function App() {
   }
 
   async function handleOpenSession(id) {
+    if (id == null) return;
     setBanner(null);
     try {
       const session = await getSession(id);
@@ -216,6 +228,7 @@ export default function App() {
   }
 
   async function handleDeleteSession(id) {
+    if (id == null) return;
     setBanner(null);
     try {
       await deleteSession(id);
@@ -229,12 +242,23 @@ export default function App() {
   }
 
   async function handleFeedback(helpful) {
-    if (!currentSession) return;
+    if (!activeSessionId) {
+      setBanner({
+        type: "warning",
+        text: "Select or create a session before saving feedback.",
+      });
+      return;
+    }
     setFeedbackSaving(true);
     setBanner(null);
     try {
-      const updated = await updateSessionFeedback(currentSession.id, helpful);
-      setCurrentSession(updated);
+      const updated = await updateSessionFeedback(activeSessionId, helpful);
+      const normalized = normalizeSession(updated);
+      setCurrentSession((prev) => ({
+        ...prev,
+        ...(normalized && typeof normalized === "object" ? normalized : {}),
+        id: normalized?.id ?? prev?.id,
+      }));
       await loadHistory();
     } catch (err) {
       setBanner({ type: "danger", text: err.message });
@@ -244,18 +268,69 @@ export default function App() {
   }
 
   async function handleGeneratePractice() {
-    if (!currentSession) return;
+    if (!activeSessionId) {
+      setBanner({
+        type: "warning",
+        text: "Select or create a session before generating practice questions.",
+      });
+      return;
+    }
     setGeneratingPractice(true);
     setBanner(null);
     try {
-      const updated = await generatePracticeQuestions(currentSession.id, 3);
-      setCurrentSession(updated);
+      const updated = await generatePracticeQuestions(activeSessionId, 3);
+      const normalized = normalizeSession(updated);
+      setCurrentSession((prev) => {
+        if (!prev) return normalized && typeof normalized === "object" ? normalized : null;
+        if (normalized && typeof normalized === "object" && !Array.isArray(normalized)) {
+          return {
+            ...prev,
+            ...normalized,
+            id: normalized.id ?? prev.id,
+          };
+        }
+        const questions = Array.isArray(normalized?.practice_questions)
+          ? normalized.practice_questions
+          : Array.isArray(normalized)
+            ? normalized
+            : prev.practice_questions;
+        return {
+          ...prev,
+          id: prev.id,
+          practice_questions: questions,
+        };
+      });
       setRevealedAnswers({});
       setActiveTab("practice");
     } catch (err) {
       setBanner({ type: "danger", text: err.message });
     } finally {
       setGeneratingPractice(false);
+    }
+  }
+
+  async function handleCopyCorrection() {
+    if (!correctionText) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(correctionText);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = correctionText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopiedCorrection(true);
+      setTimeout(() => setCopiedCorrection(false), 1800);
+    } catch {
+      setBanner({
+        type: "warning",
+        text: "Could not copy automatically. Select and copy the code manually.",
+      });
     }
   }
 
@@ -282,6 +357,23 @@ export default function App() {
   const practiceQuestions = Array.isArray(currentSession?.practice_questions)
     ? currentSession.practice_questions
     : [];
+
+  const categoryOptions = Array.from(
+    new Set(
+      sessions
+        .map((s) => s.analysis?.error_category || s.analysis?.concept || "")
+        .map((v) => v.trim())
+        .filter(Boolean)
+    )
+  );
+
+  const visibleSessions = filterCategory
+    ? sessions.filter(
+      (s) =>
+        (s.analysis?.error_category || s.analysis?.concept || "") ===
+        filterCategory
+    )
+    : sessions;
 
   return (
     <div className="min-vh-100 d-flex flex-column">
@@ -481,7 +573,7 @@ export default function App() {
                     type="button"
                     className="btn cm-btn-primary"
                     onClick={handleGeneratePractice}
-                    disabled={generatingPractice}
+                    disabled={!activeSessionId || generatingPractice}
                   >
                     {generatingPractice
                       ? "Generating..."
@@ -545,7 +637,25 @@ export default function App() {
 
                 {showCorrection && (
                   <div className="mb-4">
-                    <h2 className="h6">Suggested Correction</h2>
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <h2 className="h6 mb-0">Suggested Correction</h2>
+                      <div className="d-flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={handleCopyCorrection}
+                        >
+                          {copiedCorrection ? "Copied!" : "Copy Fix"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => downloadSessionMarkdown(currentSession)}
+                        >
+                          Export .md
+                        </button>
+                      </div>
+                    </div>
                     <pre className="cm-code mb-0">{correctionText}</pre>
                   </div>
                 )}
@@ -559,10 +669,10 @@ export default function App() {
                     <button
                       type="button"
                       className={`btn btn-sm ${currentSession.helpful === true
-                          ? "btn-success"
-                          : "btn-outline-secondary"
+                        ? "btn-success"
+                        : "btn-outline-secondary"
                         }`}
-                      disabled={feedbackSaving}
+                      disabled={!activeSessionId || feedbackSaving}
                       onClick={() => handleFeedback(true)}
                     >
                       Helpful
@@ -570,10 +680,10 @@ export default function App() {
                     <button
                       type="button"
                       className={`btn btn-sm ${currentSession.helpful === false
-                          ? "btn-danger"
-                          : "btn-outline-secondary"
+                        ? "btn-danger"
+                        : "btn-outline-secondary"
                         }`}
-                      disabled={feedbackSaving}
+                      disabled={!activeSessionId || feedbackSaving}
                       onClick={() => handleFeedback(false)}
                     >
                       Needs Work
@@ -610,7 +720,7 @@ export default function App() {
                     type="button"
                     className="btn cm-btn-primary"
                     onClick={handleGeneratePractice}
-                    disabled={generatingPractice}
+                    disabled={!activeSessionId || generatingPractice}
                   >
                     {generatingPractice
                       ? "Generating..."
@@ -703,7 +813,7 @@ export default function App() {
                 loadHistory(filterLang, searchQuery);
               }}
             >
-              <div className="col-md-5">
+              <div className="col-md-4">
                 <input
                   type="search"
                   className="form-control"
@@ -712,7 +822,7 @@ export default function App() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
-              <div className="col-md-3">
+              <div className="col-md-2">
                 <select
                   className="form-select"
                   value={filterLang}
@@ -731,7 +841,21 @@ export default function App() {
                   <option value="sql">SQL</option>
                 </select>
               </div>
-              <div className="col-md-4 d-flex gap-2">
+              <div className="col-md-3">
+                <select
+                  className="form-select"
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-md-3 d-flex gap-2">
                 <button type="submit" className="btn cm-btn-primary">
                   Filter
                 </button>
@@ -740,6 +864,7 @@ export default function App() {
                   className="btn btn-outline-secondary"
                   onClick={() => {
                     setFilterLang("");
+                    setFilterCategory("");
                     setSearchQuery("");
                     loadHistory("", "");
                   }}
@@ -751,13 +876,13 @@ export default function App() {
 
             {loadingHistory ? (
               <p className="text-secondary small">Loading sessions...</p>
-            ) : sessions.length === 0 ? (
+            ) : visibleSessions.length === 0 ? (
               <p className="text-secondary small mb-0">
                 No saved sessions match your filter.
               </p>
             ) : (
               <div className="list-group">
-                {sessions.map((s) => (
+                {visibleSessions.map((s) => (
                   <div
                     key={s.id}
                     className="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
@@ -772,6 +897,8 @@ export default function App() {
                       </button>
                       <div className="small text-secondary">
                         {s.language} • {s.difficulty}
+                        {(s.analysis?.error_category || s.analysis?.concept) &&
+                          ` • ${s.analysis?.error_category || s.analysis?.concept}`}
                         {s.helpful === true && " • Helpful"}
                         {s.helpful === false && " • Needs Work"}
                       </div>
